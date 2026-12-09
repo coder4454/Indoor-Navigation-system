@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IndoorMap Vision Navigator | Multi-Floor CV &amp; Pathfinding</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- LANDING PORTAL -->
+    <div id="landingScreen" class="landing-screen">
+        <div class="landing-card">
+            <div class="landing-badge">Gemini Vision API + Pixel CV + Multi-Floor Dijkstra Engine</div>
+            <h1>IndoorMap Vision Navigator</h1>
+            <p class="landing-desc">
+                Combine AI Vision floor-plan mapping, multi-floor stair/elevator linking, self-mapping tools everywhere, multi-stop route optimization, and live obstacle rerouting.
+            </p>
+            <div class="portal-grid">
+                <div class="portal-option" id="chooseOwnerPortal">
+                    <div class="portal-icon">🏢</div>
+                    <h2>1. Building Owner Studio</h2>
+                    <p>Create multi-floor maps, run Gemini Vision auto-mapping or self-map points &amp; hallways, link stairs across floors, and publish directly to the User Navigator.</p>
+                    <button class="primary-btn">Enter Owner Studio</button>
+                </div>
+                <div class="portal-option" id="chooseUserPortal">
+                    <div class="portal-icon">🧭</div>
+                    <h2>2. User Navigation Portal</h2>
+                    <p>Navigate any saved building map, flag closed rooms/corridors for instant rerouting, plan multi-stop routes, or self-map/AI-scan your own floor plan on the spot.</p>
+                    <button class="primary-btn success-accent">Enter User Navigator</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN APPLICATION WORKSPACE -->
+    <div id="appShell" class="app-shell hidden">
+        <header>
+            <div class="header-left">
+                <button id="btnBackHome" class="back-btn" title="Return to Role Selection">← Home</button>
+                <h1>IndoorMap Navigator</h1>
+                <span id="roleBadge" class="badge">Owner Studio</span>
+            </div>
+
+            <!-- Floor Switcher Bar -->
+            <div class="floor-bar" id="floorBar">
+                <span class="floor-label">Floor:</span>
+                <div id="floorTabs" class="floor-tabs"></div>
+                <button id="btnAddFloor" class="mini-btn">+ Add Floor</button>
+            </div>
+
+            <div class="header-right">
+                <button id="btnQuickSwitchRole" class="secondary-btn compact-btn">Switch to User</button>
+            </div>
+        </header>
+
+        <main class="workspace">
+            <!-- SIDEBAR -->
+            <aside class="sidebar">
+                <!-- OWNER STUDIO PANEL -->
+                <div id="ownerPanel" class="panel hidden">
+                    <div class="section-header">
+                        <h2>Building Owner Studio</h2>
+                        <span class="pill">AI + Self-Mapper</span>
+                    </div>
+                    <p class="subtitle">Upload floor plans per floor, auto-map with Gemini Vision or pixel CV, add multiple points, and link stairs.</p>
+
+                    <div class="card-box">
+                        <label for="buildingNameInput">Building / Project Name</label>
+                        <input type="text" id="buildingNameInput" value="Tech Innovation Center" placeholder="e.g., Main Campus Block A">
+
+                        <div class="floor-meta-row">
+                            <div class="form-group">
+                                <label for="currentFloorName">Active Floor Name</label>
+                                <input type="text" id="currentFloorName" value="Ground Floor">
+                            </div>
+                            <div class="form-group small-input">
+                                <label for="scaleInput">Px / Meter</label>
+                                <input type="number" id="scaleInput" value="20" min="1" max="500">
+                            </div>
+                        </div>
+
+                        <label for="mapUpload" class="file-upload-label">
+                            <span>📁 Upload Floor Plan (.PNG / JPG / WebP)</span>
+                            <input type="file" id="mapUpload" accept="image/*">
+                        </label>
+
+                        <div class="action-row">
+                            <button id="btnRunGeminiScan" class="primary-btn cv-btn">✨ AI Vision Auto-Map</button>
+                            <button id="btnRunLocalCVScan" class="secondary-btn compact-btn">🔍 Pixel CV Scan</button>
+                        </div>
+                        <button id="btnSelfMapFloor" class="secondary-btn compact-btn">✏️ Self-Map Floor Grid / Corridors</button>
+                    </div>
+
+                    <div class="card-box">
+                        <div class="tool-header-row">
+                            <label>Self-Mapping &amp; Graph Tools:</label>
+                            <label class="toggle-chip" title="Place points continuously without opening a modal every time">
+                                <input type="checkbox" id="multiPointModeCheck">
+                                <span>Multi-Point Batch Mode</span>
+                            </label>
+                        </div>
+                        <div class="radio-group">
+                            <label class="radio-card">
+                                <input type="radio" name="builderTool" value="addNode" checked>
+                                <span>+ Add Room / Hallway / Stair Point</span>
+                            </label>
+                            <label class="radio-card">
+                                <input type="radio" name="builderTool" value="connectNodes">
+                                <span>🔗 Connect Two Points (Same Floor)</span>
+                            </label>
+                            <label class="radio-card">
+                                <input type="radio" name="builderTool" value="linkStairs">
+                                <span>🪜 Link Stairs / Lift Across Floors</span>
+                            </label>
+                            <label class="radio-card">
+                                <input type="radio" name="builderTool" value="flagNode">
+                                <span>🚧 Flag / Unflag Point Status</span>
+                            </label>
+                            <label class="radio-card">
+                                <input type="radio" name="builderTool" value="deleteNode">
+                                <span>🗑️ Delete Point</span>
+                            </label>
+                        </div>
+                        <p id="toolHint" class="hint-text">Click on the canvas to place a point. Toggle "Multi-Point Batch Mode" to rapidly add multiple points.</p>
+                    </div>
+
+                    <div class="card-box">
+                        <label>Publish &amp; Manage Maps:</label>
+                        <button id="btnSaveBuildingStorage" class="primary-btn success-accent">💾 Save &amp; Publish to User Area</button>
+                        <div class="action-row">
+                            <button id="btnTestInUserMode" class="secondary-btn">Open in User Area →</button>
+                            <button id="btnLoadMultiFloorDemo" class="secondary-btn">Load 2-Floor Demo</button>
+                        </div>
+                        <div class="action-row">
+                            <button id="btnExportJSON" class="secondary-btn">Export JSON</button>
+                            <label class="secondary-btn import-label">
+                                Import JSON
+                                <input type="file" id="importJSON" accept=".json">
+                            </label>
+                        </div>
+                        <button id="btnClearFloor" class="danger-btn">Clear Active Floor</button>
+                    </div>
+                </div>
+
+                <!-- USER NAVIGATION PANEL -->
+                <div id="userPanel" class="panel hidden">
+                    <div class="section-header">
+                        <h2>User Navigation</h2>
+                        <span class="pill green">Multi-Floor + Self-Map</span>
+                    </div>
+
+                    <!-- Stored Building Selector & Self/AI Mapping -->
+                    <div class="card-box">
+                        <label for="savedBuildingSelect">1. Select Saved Building Map</label>
+                        <div class="inline-row">
+                            <select id="savedBuildingSelect"></select>
+                            <button id="btnRefreshMaps" class="secondary-btn compact-btn auto-width" title="Refresh saved maps">↻</button>
+                        </div>
+
+                        <div class="divider-text"><span>OR UPLOAD / SELF-MAP YOUR OWN FLOOR</span></div>
+                        <label for="userMapUpload" class="file-upload-label compact-upload">
+                            <span>📤 Upload Floor Plan &amp; Auto-Map (AI Vision)</span>
+                            <input type="file" id="userMapUpload" accept="image/*">
+                        </label>
+                        <div class="action-row">
+                            <button id="btnUserAddPointToggle" class="secondary-btn compact-btn">+ Self-Map Points</button>
+                            <button id="btnUserConnectToggle" class="secondary-btn compact-btn">🔗 Connect Points</button>
+                        </div>
+                        <button id="btnUserSaveCustomMap" class="secondary-btn compact-btn">💾 Save Current Map to Storage</button>
+                    </div>
+
+                    <!-- Multi-Stop Route Planner -->
+                    <div class="card-box">
+                        <div class="form-group">
+                            <label for="startNode">2. Starting Point (Any Floor)</label>
+                            <select id="startNode"></select>
+                        </div>
+
+                        <div class="form-group">
+                            <div class="label-with-action">
+                                <label>3. Destination Stops (Shortest Tour)</label>
+                                <button id="btnAddMultipleTargets" class="link-mini-btn">+ Add 2 Stops</button>
+                            </div>
+                            <div id="targetsContainer" class="targets-container"></div>
+                            <button id="btnAddTarget" class="secondary-btn compact-btn">+ Add Another Stop</button>
+                        </div>
+
+                        <button id="btnFindPath" class="primary-btn">🧭 Find Shortest Route</button>
+                        <button id="btnClearPath" class="secondary-btn">Clear Route</button>
+                    </div>
+
+                    <!-- Point Flagging: Closed / Under Construction / Hazard -->
+                    <div class="card-box">
+                        <label>🚧 Flag Points (Closed / Construction / Crowded)</label>
+                        <p class="mini-hint">Flag points to automatically reroute Dijkstra around blocked or flagged areas.</p>
+                        <div class="inline-row">
+                            <select id="closureNodeSelect"></select>
+                            <select id="flagReasonSelect" class="flag-reason-select">
+                                <option value="closed">🚧 Closed</option>
+                                <option value="construction">🔨 Construction</option>
+                                <option value="crowded">⚠️ Crowded / Caution</option>
+                            </select>
+                        </div>
+                        <button id="btnToggleClosure" class="danger-btn compact-btn">Flag / Unflag Selected Point</button>
+                        <div id="closedNodesList" class="closed-tags"></div>
+                    </div>
+
+                    <!-- Navigation Output -->
+                    <div id="routeResult" class="result-box hidden">
+                        <h3>Shortest Route Found</h3>
+                        <p><strong>Total Distance:</strong> <span id="totalDist">0</span> m</p>
+                        <p><strong>Stops in Tour:</strong> <span id="stopCount">0</span> | <strong>Floors:</strong> <span id="floorsTraversed">1</span></p>
+                        <div class="directions-list">
+                            <h4>Turn-by-Turn Multi-Floor Directions:</h4>
+                            <ol id="stepList"></ol>
+                        </div>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- INTERACTIVE CANVAS AREA -->
+            <section class="canvas-container">
+                <div class="canvas-toolbar">
+                    <div class="legend">
+                        <span><i class="dot start-dot"></i> Start</span>
+                        <span><i class="dot target-dot"></i> Stop</span>
+                        <span><i class="dot path-dot"></i> Route</span>
+                        <span><i class="dot stair-dot"></i> Stair/Lift</span>
+                        <span><i class="dot flag-dot"></i> Flagged</span>
+                    </div>
+                    <div class="canvas-quick-actions">
+                        <button id="btnQuickAddPoint" class="mini-btn">+ Quick Point</button>
+                        <button id="btnQuickConnect" class="mini-btn">🔗 Link Mode</button>
+                    </div>
+                </div>
+                <div class="canvas-wrapper">
+                    <canvas id="mapCanvas" width="900" height="600"></canvas>
+                </div>
+                <div class="status-bar">
+                    <span id="statusText">Ready.</span>
+                    <span id="coordText">X: 0, Y: 0</span>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- MODAL: ADD NODE -->
+    <div id="nodeModal" class="modal hidden">
+        <div class="modal-content">
+            <h3>Add Map Point</h3>
+            <div class="form-group">
+                <label for="nodeNameInput">Point / Room Name</label>
+                <input type="text" id="nodeNameInput" placeholder="e.g., Lab 101, Main Stairs, Corridor Turn">
+            </div>
+            <div class="form-group">
+                <label for="nodeTypeSelect">Point Category</label>
+                <select id="nodeTypeSelect">
+                    <option value="room">Room / Landmark (Searchable Stop)</option>
+                    <option value="hallway">Hallway / Corridor Waypoint</option>
+                    <option value="stairs">Stairs / Elevator Connector</option>
+                </select>
+            </div>
+            <div class="modal-actions">
+                <button id="btnCancelNode" class="secondary-btn">Cancel</button>
+                <button id="btnSaveNode" class="primary-btn">Save Point</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: LINK STAIRS ACROSS FLOORS -->
+    <div id="stairModal" class="modal hidden">
+        <div class="modal-content">
+            <h3>Link Stairs / Elevator Between Floors</h3>
+            <p class="subtitle">Connect <strong id="sourceStairLabel"></strong> to a point on another floor.</p>
+            <div class="form-group">
+                <label for="targetFloorSelect">Target Floor</label>
+                <select id="targetFloorSelect"></select>
+            </div>
+            <div class="form-group">
+                <label for="targetStairNodeSelect">Target Floor Point</label>
+                <select id="targetStairNodeSelect"></select>
+            </div>
+            <div class="form-group">
+                <label for="stairPenaltyInput">Vertical Traversal Equivalent (Meters)</label>
+                <input type="number" id="stairPenaltyInput" value="12" min="1" max="150">
+            </div>
+            <div class="modal-actions">
+                <button id="btnCancelStair" class="secondary-btn">Cancel</button>
+                <button id="btnSaveStairLink" class="primary-btn">Link Floors</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="aiMapper.js"></script>
+    <script src="script.js"></script>
+</body>
+</html>
