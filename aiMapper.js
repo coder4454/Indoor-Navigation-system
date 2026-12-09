@@ -2,7 +2,7 @@
 // AI VISION AUTO-MAPPER (PROTOTYPE 1 VISION PIPELINE + SAFE FALLBACK)
 // ============================================================================
 
-const GEMINI_VISION_API_KEY = "AQ.Ab8RN6I4v986VXPfbQof6UBc0pdjsStcBXIx8AmzEwwTHm2ziw";
+const GEMINI_VISION_API_KEY = "__INJECT_API_KEY__";
 
 const algoGraphSchema = {
   type: "OBJECT",
